@@ -1,0 +1,1296 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Graf Quest — Prim, Kruskal & TSP Game</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;500;600;700&display=swap');
+
+  :root {
+    --bg: #0a0e1a;
+    --panel: #111827;
+    --card: #1a2236;
+    --border: #1e3a5f;
+    --teal: #00d4aa;
+    --orange: #f59e0b;
+    --red: #ef4444;
+    --blue: #3b82f6;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --glow: 0 0 20px rgba(0,212,170,0.3);
+    --glow-orange: 0 0 20px rgba(245,158,11,0.4);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+    background-image: 
+      radial-gradient(ellipse at 20% 50%, rgba(0,212,170,0.04) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 20%, rgba(59,130,246,0.04) 0%, transparent 50%);
+  }
+
+  /* GRID BACKGROUND */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: 
+      linear-gradient(rgba(30,58,95,0.15) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(30,58,95,0.15) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: 20px; }
+
+  /* HEADER */
+  header {
+    text-align: center;
+    padding: 30px 0 20px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 24px;
+  }
+  .game-title {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(1.6rem, 4vw, 2.8rem);
+    font-weight: 900;
+    letter-spacing: 3px;
+    background: linear-gradient(135deg, var(--teal), var(--blue));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    text-shadow: none;
+    line-height: 1.1;
+  }
+  .game-subtitle {
+    font-size: 0.95rem;
+    color: var(--muted);
+    margin-top: 6px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  /* SCORE BAR */
+  .score-bar {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-bottom: 24px;
+  }
+  .score-pill {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 50px;
+    padding: 8px 20px;
+    font-family: 'Orbitron', monospace;
+    font-size: 0.8rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .score-pill .label { color: var(--muted); font-size: 0.65rem; letter-spacing: 1px; }
+  .score-pill .value { color: var(--teal); font-weight: 700; font-size: 1rem; }
+  .score-pill .value.orange { color: var(--orange); }
+
+  /* MENU SCREEN */
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  .menu-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .mode-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px 24px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    position: relative;
+    overflow: hidden;
+  }
+  .mode-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 0.3s;
+    border-radius: 16px;
+  }
+  .mode-card.prim::before { background: linear-gradient(135deg, rgba(0,212,170,0.08), transparent); }
+  .mode-card.kruskal::before { background: linear-gradient(135deg, rgba(59,130,246,0.08), transparent); }
+  .mode-card.tsp::before { background: linear-gradient(135deg, rgba(245,158,11,0.08), transparent); }
+
+  .mode-card:hover { transform: translateY(-4px); border-color: var(--teal); box-shadow: var(--glow); }
+  .mode-card:hover::before { opacity: 1; }
+  .mode-card.kruskal:hover { border-color: var(--blue); box-shadow: 0 0 20px rgba(59,130,246,0.3); }
+  .mode-card.tsp:hover { border-color: var(--orange); box-shadow: var(--glow-orange); }
+
+  .mode-icon { font-size: 2.5rem; margin-bottom: 12px; display: block; }
+  .mode-name {
+    font-family: 'Orbitron', monospace;
+    font-size: 1.1rem;
+    font-weight: 700;
+    margin-bottom: 8px;
+    color: var(--teal);
+  }
+  .mode-card.kruskal .mode-name { color: var(--blue); }
+  .mode-card.tsp .mode-name { color: var(--orange); }
+  .mode-desc { font-size: 0.9rem; color: var(--muted); line-height: 1.5; }
+  .mode-badge {
+    display: inline-block;
+    margin-top: 12px;
+    padding: 3px 10px;
+    border-radius: 50px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  .badge-easy { background: rgba(0,212,170,0.15); color: var(--teal); }
+  .badge-medium { background: rgba(59,130,246,0.15); color: var(--blue); }
+  .badge-hard { background: rgba(245,158,11,0.15); color: var(--orange); }
+
+  /* GAME SCREEN */
+  .game-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .game-title-small {
+    font-family: 'Orbitron', monospace;
+    font-size: 1rem;
+    color: var(--teal);
+    font-weight: 700;
+  }
+  .btn {
+    padding: 8px 20px;
+    border: 1px solid;
+    border-radius: 8px;
+    cursor: pointer;
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 600;
+    font-size: 0.9rem;
+    letter-spacing: 1px;
+    transition: all 0.2s;
+    background: transparent;
+  }
+  .btn-teal { border-color: var(--teal); color: var(--teal); }
+  .btn-teal:hover { background: rgba(0,212,170,0.15); box-shadow: var(--glow); }
+  .btn-orange { border-color: var(--orange); color: var(--orange); }
+  .btn-orange:hover { background: rgba(245,158,11,0.15); }
+  .btn-muted { border-color: var(--muted); color: var(--muted); }
+  .btn-muted:hover { border-color: var(--text); color: var(--text); }
+  .btn-big {
+    padding: 12px 32px;
+    font-size: 1rem;
+    border-radius: 10px;
+    font-family: 'Orbitron', monospace;
+    font-size: 0.85rem;
+  }
+
+  /* CANVAS */
+  .canvas-wrap {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 12px;
+    margin-bottom: 16px;
+    position: relative;
+  }
+  canvas { display: block; width: 100%; border-radius: 10px; }
+
+  /* EDGE LIST */
+  .edge-list {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .edge-list h3 {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.75rem;
+    color: var(--muted);
+    letter-spacing: 2px;
+    margin-bottom: 12px;
+    text-transform: uppercase;
+  }
+  .edges-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .edge-btn {
+    padding: 7px 14px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--panel);
+    color: var(--text);
+    cursor: pointer;
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 600;
+    transition: all 0.2s;
+    position: relative;
+  }
+  .edge-btn:hover:not(:disabled) { border-color: var(--teal); color: var(--teal); transform: translateY(-1px); }
+  .edge-btn.selected { background: rgba(0,212,170,0.15); border-color: var(--teal); color: var(--teal); }
+  .edge-btn.correct { background: rgba(0,212,170,0.2); border-color: var(--teal); color: var(--teal); }
+  .edge-btn.wrong { background: rgba(239,68,68,0.2); border-color: var(--red); color: var(--red); animation: shake 0.3s; }
+  .edge-btn.used { opacity: 0.4; cursor: not-allowed; }
+  .edge-btn:disabled { cursor: not-allowed; opacity: 0.5; }
+  .edge-weight { font-size: 0.7rem; color: var(--muted); margin-left: 4px; }
+
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    25% { transform: translateX(-4px); }
+    75% { transform: translateX(4px); }
+  }
+
+  /* INFO PANEL */
+  .info-panel {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .info-box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+  }
+  .info-box .lbl { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+  .info-box .val { font-family: 'Orbitron', monospace; font-size: 1.3rem; color: var(--teal); font-weight: 700; }
+  .info-box .val.orange { color: var(--orange); }
+
+  /* INSTRUCTION */
+  .instruction {
+    background: var(--card);
+    border-left: 3px solid var(--teal);
+    border-radius: 0 12px 12px 0;
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    font-size: 0.95rem;
+    line-height: 1.5;
+    color: var(--text);
+  }
+
+  /* FEEDBACK */
+  .feedback {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    padding: 14px 24px;
+    border-radius: 12px;
+    font-weight: 600;
+    font-size: 1rem;
+    z-index: 100;
+    transform: translateX(200%);
+    transition: transform 0.3s ease;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .feedback.show { transform: translateX(0); }
+  .feedback.success { background: rgba(0,212,170,0.2); border: 1px solid var(--teal); color: var(--teal); }
+  .feedback.error { background: rgba(239,68,68,0.2); border: 1px solid var(--red); color: var(--red); }
+
+  /* RESULT SCREEN */
+  .result-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 40px 32px;
+    text-align: center;
+    max-width: 500px;
+    margin: 40px auto;
+  }
+  .result-icon { font-size: 4rem; margin-bottom: 16px; display: block; }
+  .result-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 1.5rem;
+    font-weight: 900;
+    margin-bottom: 8px;
+    background: linear-gradient(135deg, var(--teal), var(--blue));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .result-score {
+    font-family: 'Orbitron', monospace;
+    font-size: 3rem;
+    font-weight: 900;
+    color: var(--orange);
+    margin: 20px 0;
+  }
+  .result-detail { color: var(--muted); font-size: 0.9rem; line-height: 1.8; margin-bottom: 24px; }
+  .result-buttons { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+
+  /* TSP ROUTE */
+  .route-display {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 14px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    margin-bottom: 16px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    min-height: 50px;
+  }
+  .route-city {
+    background: rgba(0,212,170,0.15);
+    border: 1px solid var(--teal);
+    color: var(--teal);
+    padding: 4px 12px;
+    border-radius: 6px;
+    font-family: 'Orbitron', monospace;
+    font-size: 0.75rem;
+    animation: popIn 0.3s ease;
+  }
+  .route-arrow { color: var(--muted); font-size: 1rem; }
+  @keyframes popIn {
+    from { transform: scale(0.7); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+
+  /* PROGRESS BAR */
+  .progress-wrap {
+    background: var(--panel);
+    border-radius: 50px;
+    height: 6px;
+    margin-bottom: 16px;
+    overflow: hidden;
+  }
+  .progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--teal), var(--blue));
+    border-radius: 50px;
+    transition: width 0.4s ease;
+    box-shadow: 0 0 10px rgba(0,212,170,0.5);
+  }
+
+  /* MCQ QUIZ */
+  .quiz-options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .quiz-opt {
+    padding: 12px 16px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--panel);
+    cursor: pointer;
+    font-size: 0.95rem;
+    font-weight: 600;
+    transition: all 0.2s;
+    text-align: left;
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+  }
+  .quiz-opt:hover:not(:disabled) { border-color: var(--teal); background: rgba(0,212,170,0.08); }
+  .quiz-opt.correct-ans { border-color: var(--teal); background: rgba(0,212,170,0.15); color: var(--teal); }
+  .quiz-opt.wrong-ans { border-color: var(--red); background: rgba(239,68,68,0.1); color: var(--red); }
+  .quiz-opt:disabled { cursor: not-allowed; }
+
+  .steps-log {
+    max-height: 150px;
+    overflow-y: auto;
+    font-size: 0.85rem;
+    color: var(--muted);
+    line-height: 1.7;
+    padding: 4px;
+  }
+  .steps-log .step-ok { color: var(--teal); }
+  .steps-log .step-err { color: var(--red); }
+
+  @media(max-width: 600px) {
+    .info-panel { grid-template-columns: 1fr; }
+    .quiz-options { grid-template-columns: 1fr; }
+    .menu-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="game-title">GRAF QUEST</div>
+    <div class="game-subtitle">Prim · Kruskal · TSP — Algorithm Challenge</div>
+  </header>
+
+  <div class="score-bar">
+    <div class="score-pill">
+      <span class="label">TOTAL SCORE</span>
+      <span class="value" id="totalScore">0</span>
+    </div>
+    <div class="score-pill">
+      <span class="label">LEVEL</span>
+      <span class="value orange" id="levelDisplay">1</span>
+    </div>
+    <div class="score-pill">
+      <span class="label">GAMES</span>
+      <span class="value" id="gamesPlayed">0</span>
+    </div>
+  </div>
+
+  <!-- MENU SCREEN -->
+  <div class="screen active" id="menuScreen">
+    <div class="menu-grid">
+      <div class="mode-card prim" onclick="startGame('prim')">
+        <span class="mode-icon">🌿</span>
+        <div class="mode-name">ALGORITMA PRIM</div>
+        <div class="mode-desc">Bangun MST dari simpul A (Medan). Pilih sisi terkecil yang memperluas pohon tanpa siklus — langkah demi langkah!</div>
+        <span class="mode-badge badge-easy">⚡ EASY</span>
+      </div>
+      <div class="mode-card kruskal" onclick="startGame('kruskal')">
+        <span class="mode-icon">🔗</span>
+        <div class="mode-name">ALGORITMA KRUSKAL</div>
+        <div class="mode-desc">Urutkan semua sisi dari terkecil. Pilih sisi yang tidak membentuk siklus untuk membangun MST optimal!</div>
+        <span class="mode-badge badge-medium">🔥 MEDIUM</span>
+      </div>
+      <div class="mode-card tsp" onclick="startGame('tsp')">
+        <span class="mode-icon">🚚</span>
+        <div class="mode-name">TRAVELING SALESMAN</div>
+        <div class="mode-desc">Kamu jadi sopir PT. Nusantara Logistik! Pilih urutan kota yang menghasilkan rute pengiriman paling pendek.</div>
+        <span class="mode-badge badge-hard">💀 HARD</span>
+      </div>
+    </div>
+
+    <!-- QUIZ MODE -->
+    <div class="mode-card" style="border-color: #7c3aed; cursor: pointer;" onclick="startGame('quiz')">
+      <span class="mode-icon">🧠</span>
+      <div class="mode-name" style="color: #a78bfa; font-family: 'Orbitron', monospace; font-size:1.1rem; font-weight:700; margin-bottom:8px;">QUIZ CHALLENGE</div>
+      <div class="mode-desc">Uji pemahaman konsep Prim, Kruskal & TSP dengan pertanyaan pilihan ganda. Berapa banyak yang bisa kamu jawab benar?</div>
+      <span class="mode-badge" style="background: rgba(124,58,237,0.15); color: #a78bfa;">🎯 QUIZ</span>
+    </div>
+  </div>
+
+  <!-- PRIM GAME -->
+  <div class="screen" id="primScreen">
+    <div class="game-header">
+      <div class="game-title-small">🌿 ALGORITMA PRIM</div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-muted" onclick="showMenu()">← MENU</button>
+      </div>
+    </div>
+    <div class="instruction" id="primInstruction">Pilih sisi terkecil dari simpul A (Medan) untuk memulai MST!</div>
+    <div class="progress-wrap"><div class="progress-bar" id="primProgress" style="width:0%"></div></div>
+    <div class="info-panel">
+      <div class="info-box"><div class="lbl">Total MST (km)</div><div class="val" id="primTotal">0</div></div>
+      <div class="info-box"><div class="lbl">Langkah</div><div class="val orange" id="primStep">0 / 5</div></div>
+    </div>
+    <div class="canvas-wrap"><canvas id="primCanvas" height="300"></canvas></div>
+    <div class="edge-list">
+      <h3>Pilih Sisi Berikutnya</h3>
+      <div class="edges-grid" id="primEdges"></div>
+    </div>
+    <div class="edge-list">
+      <h3>Log Langkah</h3>
+      <div class="steps-log" id="primLog"></div>
+    </div>
+  </div>
+
+  <!-- KRUSKAL GAME -->
+  <div class="screen" id="kruskalScreen">
+    <div class="game-header">
+      <div class="game-title-small">🔗 ALGORITMA KRUSKAL</div>
+      <button class="btn btn-muted" onclick="showMenu()">← MENU</button>
+    </div>
+    <div class="instruction" id="kruskalInstruction">Sisi sudah diurutkan! Pilih sisi terkecil yang TIDAK membentuk siklus.</div>
+    <div class="progress-wrap"><div class="progress-bar" id="kruskalProgress" style="width:0%"></div></div>
+    <div class="info-panel">
+      <div class="info-box"><div class="lbl">Total MST (km)</div><div class="val" id="kruskalTotal">0</div></div>
+      <div class="info-box"><div class="lbl">Sisi Dipilih</div><div class="val orange" id="kruskalStep">0 / 5</div></div>
+    </div>
+    <div class="canvas-wrap"><canvas id="kruskalCanvas" height="300"></canvas></div>
+    <div class="edge-list">
+      <h3>Semua Sisi (Urut Bobot) — Pilih yang Tidak Membentuk Siklus!</h3>
+      <div class="edges-grid" id="kruskalEdges"></div>
+    </div>
+    <div class="edge-list">
+      <h3>Log</h3>
+      <div class="steps-log" id="kruskalLog"></div>
+    </div>
+  </div>
+
+  <!-- TSP GAME -->
+  <div class="screen" id="tspScreen">
+    <div class="game-header">
+      <div class="game-title-small">🚚 TSP — RUTE OPTIMAL</div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-orange" onclick="resetTSP()">RESET</button>
+        <button class="btn btn-muted" onclick="showMenu()">← MENU</button>
+      </div>
+    </div>
+    <div class="instruction">Klik kota secara berurutan mulai dari <strong>A (Medan)</strong>. Kunjungi semua kota satu kali, lalu kembali ke Medan!</div>
+    <div class="info-panel">
+      <div class="info-box"><div class="lbl">Jarak Saat Ini (km)</div><div class="val orange" id="tspCurrent">0</div></div>
+      <div class="info-box"><div class="lbl">Kota Dikunjungi</div><div class="val" id="tspVisited">1 / 6</div></div>
+    </div>
+    <div class="route-display" id="tspRoute">
+      <span class="route-city">A — MEDAN</span>
+    </div>
+    <div class="canvas-wrap"><canvas id="tspCanvas" height="350"></canvas></div>
+    <div style="text-align:center; color: var(--muted); font-size: 0.85rem; margin-top: 8px;">
+      Klik pada simpul kota di peta untuk memilih urutan kunjungan
+    </div>
+  </div>
+
+  <!-- QUIZ GAME -->
+  <div class="screen" id="quizScreen">
+    <div class="game-header">
+      <div class="game-title-small">🧠 QUIZ CHALLENGE</div>
+      <button class="btn btn-muted" onclick="showMenu()">← MENU</button>
+    </div>
+    <div class="progress-wrap"><div class="progress-bar" id="quizProgress" style="width:0%"></div></div>
+    <div class="info-panel">
+      <div class="info-box"><div class="lbl">Soal</div><div class="val" id="quizNum">1 / 8</div></div>
+      <div class="info-box"><div class="lbl">Skor Quiz</div><div class="val orange" id="quizScore">0</div></div>
+    </div>
+    <div class="edge-list" id="quizBox">
+      <h3 style="font-size:1rem; color: var(--text); margin-bottom:12px; text-transform:none; letter-spacing:0; font-family:'Rajdhani',sans-serif; font-weight:600;" id="quizQuestion"></h3>
+      <div class="quiz-options" id="quizOptions"></div>
+      <div id="quizExplain" style="margin-top:12px; font-size:0.85rem; color: var(--teal); display:none; line-height:1.6;"></div>
+      <div style="margin-top:16px; text-align:right; display:none;" id="quizNext">
+        <button class="btn btn-teal" onclick="nextQuiz()">SOAL BERIKUTNYA →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RESULT SCREEN -->
+  <div class="screen" id="resultScreen">
+    <div class="result-card">
+      <span class="result-icon" id="resultIcon">🏆</span>
+      <div class="result-title" id="resultTitle">SELESAI!</div>
+      <div class="result-score" id="resultScore">+500</div>
+      <div class="result-detail" id="resultDetail"></div>
+      <div class="result-buttons">
+        <button class="btn btn-teal btn-big" id="resultPlayAgain" onclick="showMenu()">MAIN LAGI</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="feedback" id="feedback"></div>
+
+<script>
+// ===== DATA GRAPH =====
+const CITIES = {
+  A: 'Medan', B: 'Pekanbaru', C: 'Padang', D: 'Palembang', E: 'Jambi', F: 'Bengkulu'
+};
+const DIST = {
+  'A-B':370,'A-C':710,'A-D':950,'A-E':620,'A-F':830,
+  'B-C':340,'B-D':580,'B-E':250,'B-F':490,
+  'C-D':680,'C-E':440,'C-F':210,
+  'D-E':330,'D-F':470,
+  'E-F':380
+};
+function getDist(a,b) {
+  let k = [a,b].sort().join('-');
+  return DIST[k] || 0;
+}
+
+// Node positions for canvas (relative 0-1)
+const NODE_POS = {
+  A: {x:0.15, y:0.18},
+  B: {x:0.38, y:0.30},
+  C: {x:0.28, y:0.62},
+  D: {x:0.72, y:0.72},
+  E: {x:0.62, y:0.42},
+  F: {x:0.48, y:0.78}
+};
+
+let totalScore = 0;
+let gamesPlayed = 0;
+let level = 1;
+
+function updateHeader() {
+  document.getElementById('totalScore').textContent = totalScore;
+  document.getElementById('levelDisplay').textContent = level;
+  document.getElementById('gamesPlayed').textContent = gamesPlayed;
+}
+
+function showFeedback(msg, type) {
+  const f = document.getElementById('feedback');
+  f.textContent = (type === 'success' ? '✅ ' : '❌ ') + msg;
+  f.className = 'feedback show ' + type;
+  setTimeout(() => f.className = 'feedback', 2200);
+}
+
+function showMenu() {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('menuScreen').classList.add('active');
+}
+
+function showResult(icon, title, score, detail) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('resultScreen').classList.add('active');
+  document.getElementById('resultIcon').textContent = icon;
+  document.getElementById('resultTitle').textContent = title;
+  document.getElementById('resultScore').textContent = '+' + score;
+  document.getElementById('resultDetail').innerHTML = detail;
+  totalScore += score;
+  gamesPlayed++;
+  level = Math.floor(totalScore / 300) + 1;
+  updateHeader();
+}
+
+// ===== CANVAS DRAWING =====
+function drawGraph(canvasId, highlightEdges=[], visitedNodes=[], routeEdges=[]) {
+  const canvas = document.getElementById(canvasId);
+  const ctx = canvas.getContext('2d');
+  const W = canvas.offsetWidth || canvas.width;
+  const H = parseInt(canvas.getAttribute('height')) || 300;
+  canvas.width = W;
+  canvas.height = H;
+
+  ctx.clearRect(0,0,W,H);
+
+  // Draw all edges
+  Object.entries(DIST).forEach(([key, w]) => {
+    const [a,b] = key.split('-');
+    const pa = NODE_POS[a], pb = NODE_POS[b];
+    const isHighlighted = highlightEdges.some(e => 
+      (e[0]===a&&e[1]===b)||(e[0]===b&&e[1]===a)
+    );
+    const isRoute = routeEdges.some(e=>
+      (e[0]===a&&e[1]===b)||(e[0]===b&&e[1]===a)
+    );
+    ctx.beginPath();
+    ctx.moveTo(pa.x*W, pa.y*H);
+    ctx.lineTo(pb.x*W, pb.y*H);
+    if(isRoute) {
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([]);
+      ctx.shadowBlur = 8;
+      ctx.shadowColor = '#f59e0b';
+    } else if(isHighlighted) {
+      ctx.strokeStyle = '#00d4aa';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([]);
+      ctx.shadowBlur = 10;
+      ctx.shadowColor = '#00d4aa';
+    } else {
+      ctx.strokeStyle = 'rgba(30,58,95,0.8)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4,4]);
+      ctx.shadowBlur = 0;
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.shadowBlur = 0;
+
+    // Weight label
+    const mx = (pa.x+pb.x)/2*W;
+    const my = (pa.y+pb.y)/2*H;
+    ctx.fillStyle = isHighlighted||isRoute ? '#ffffff' : 'rgba(100,116,139,0.9)';
+    ctx.font = `bold ${isHighlighted||isRoute?'11':'10'}px Rajdhani`;
+    ctx.textAlign = 'center';
+    ctx.fillText(w, mx, my);
+  });
+
+  // Draw nodes
+  Object.entries(NODE_POS).forEach(([city, pos]) => {
+    const x = pos.x*W, y = pos.y*H;
+    const isVisited = visitedNodes.includes(city);
+    const isActive = visitedNodes[visitedNodes.length-1] === city;
+    
+    // Glow
+    if(isVisited||isActive) {
+      ctx.beginPath();
+      ctx.arc(x,y,26,0,Math.PI*2);
+      ctx.fillStyle = isActive ? 'rgba(0,212,170,0.15)' : 'rgba(0,212,170,0.08)';
+      ctx.fill();
+    }
+
+    // Circle
+    ctx.beginPath();
+    ctx.arc(x,y,18,0,Math.PI*2);
+    if(isActive) {
+      ctx.fillStyle = '#00d4aa';
+    } else if(isVisited) {
+      ctx.fillStyle = '#134e4a';
+    } else {
+      ctx.fillStyle = '#1a2236';
+    }
+    ctx.fill();
+    ctx.strokeStyle = isVisited||isActive ? '#00d4aa' : '#1e3a5f';
+    ctx.lineWidth = isActive ? 3 : 2;
+    ctx.stroke();
+
+    // Label
+    ctx.fillStyle = isVisited||isActive ? '#fff' : '#94a3b8';
+    ctx.font = `bold 13px Orbitron`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(city, x, y);
+
+    // City name
+    ctx.fillStyle = isVisited ? '#00d4aa' : '#64748b';
+    ctx.font = `11px Rajdhani`;
+    ctx.fillText(CITIES[city], x, y+28);
+    ctx.textBaseline = 'alphabetic';
+  });
+}
+
+// ===== PRIM GAME =====
+let primState = {};
+
+function startPrim() {
+  const MST_STEPS = [
+    {edge:['A','B'], weight:370, visited:['A','B'], reason:"Sisi terkecil dari A"},
+    {edge:['B','E'], weight:250, visited:['A','B','E'], reason:"Sisi terkecil dari {A,B}"},
+    {edge:['E','D'], weight:330, visited:['A','B','D','E'], reason:"Sisi terkecil dari {A,B,E}"},
+    {edge:['B','C'], weight:340, visited:['A','B','C','D','E'], reason:"Sisi terkecil dari {A,B,D,E}"},
+    {edge:['C','F'], weight:210, visited:['A','B','C','D','E','F'], reason:"Sisi terakhir! C–F"},
+  ];
+  primState = { step: 0, steps: MST_STEPS, mstEdges: [], visited: ['A'], total: 0, mistakes: 0 };
+  document.getElementById('primLog').innerHTML = '';
+  renderPrimStep();
+}
+
+function renderPrimStep() {
+  const s = primState;
+  const canvas = document.getElementById('primCanvas');
+  setTimeout(() => drawGraph('primCanvas', s.mstEdges, s.visited), 50);
+
+  document.getElementById('primTotal').textContent = s.total;
+  document.getElementById('primStep').textContent = `${s.step} / 5`;
+  document.getElementById('primProgress').style.width = `${(s.step/5)*100}%`;
+
+  if(s.step >= s.steps.length) {
+    const bonus = Math.max(0, 200 - s.mistakes * 30);
+    showResult('🌿','MST PRIM SELESAI!', 200 + bonus,
+      `MST Total: <strong>${s.total} km</strong><br>Mistakes: ${s.mistakes}<br>Bonus akurasi: +${bonus}`);
+    return;
+  }
+
+  const curr = s.steps[s.step];
+  document.getElementById('primInstruction').textContent = 
+    `Langkah ${s.step+1}: Sisi mana yang harus dipilih dari simpul {${s.visited.join(',')}}?`;
+
+  // Generate options: correct + 2 distractors
+  const correct = curr.edge.join('–') + ` (${curr.weight})`;
+  const allEdges = Object.entries(DIST).filter(([k,v]) => {
+    const [a,b] = k.split('-');
+    const oneBorder = s.visited.includes(a) !== s.visited.includes(b);
+    return oneBorder;
+  });
+  
+  // Wrong options from other edges
+  const wrongPool = Object.entries(DIST).filter(([k]) => {
+    const [a,b] = k.split('-');
+    return !(k === curr.edge.slice().sort().join('-') || 
+             k === curr.edge.slice().reverse().join('-'));
+  }).sort(() => Math.random()-0.5).slice(0, 3);
+
+  const options = [
+    { label: `${curr.edge[0]}–${curr.edge[1]} (${curr.weight} km)`, correct: true },
+    ...wrongPool.map(([k,v]) => {
+      const [a,b] = k.split('-');
+      return { label: `${a}–${b} (${v} km)`, correct: false };
+    })
+  ].sort(() => Math.random()-0.5);
+
+  const grid = document.getElementById('primEdges');
+  grid.innerHTML = '';
+  options.forEach(opt => {
+    const btn = document.createElement('button');
+    btn.className = 'edge-btn';
+    btn.textContent = opt.label;
+    btn.onclick = () => handlePrimChoice(opt, btn, options);
+    grid.appendChild(btn);
+  });
+}
+
+function handlePrimChoice(opt, btn, options) {
+  if(opt.correct) {
+    const curr = primState.steps[primState.step];
+    btn.classList.add('correct');
+    primState.mstEdges.push(curr.edge);
+    primState.visited = curr.visited;
+    primState.total += curr.weight;
+    primState.step++;
+    const log = document.getElementById('primLog');
+    log.innerHTML += `<div class="step-ok">✅ ${curr.edge.join('–')} (${curr.weight} km) — ${curr.reason}</div>`;
+    log.scrollTop = log.scrollHeight;
+    showFeedback(`Benar! ${curr.edge.join('–')} = ${curr.weight} km`, 'success');
+    document.getElementById('primEdges').querySelectorAll('.edge-btn').forEach(b => b.disabled = true);
+    setTimeout(() => renderPrimStep(), 900);
+  } else {
+    btn.classList.add('wrong');
+    primState.mistakes++;
+    showFeedback('Salah! Cari sisi terkecil yang memperluas MST.', 'error');
+    const log = document.getElementById('primLog');
+    log.innerHTML += `<div class="step-err">❌ ${btn.textContent} — bukan sisi yang tepat</div>`;
+    setTimeout(() => btn.classList.remove('wrong'), 600);
+  }
+}
+
+// ===== KRUSKAL GAME =====
+let kruskalState = {};
+
+function startKruskal() {
+  const allEdges = Object.entries(DIST).map(([k,v]) => {
+    const [a,b] = k.split('-');
+    return {a, b, w:v};
+  }).sort((x,y)=>x.w-y.w);
+
+  // Union-Find
+  const MST_ANSWER = [
+    {a:'C',b:'F',w:210,accept:true,reason:"Tidak ada siklus → {C,F}"},
+    {a:'B',b:'E',w:250,accept:true,reason:"Tidak ada siklus → {B,E}"},
+    {a:'D',b:'E',w:330,accept:true,reason:"Tidak ada siklus → {B,D,E}"},
+    {a:'B',b:'C',w:340,accept:true,reason:"Menggabungkan {B,D,E}+{C,F} → {B,C,D,E,F}"},
+    {a:'A',b:'B',w:370,accept:true,reason:"Menghubungkan A → semua terhubung!"},
+    {a:'E',b:'F',w:380,accept:false,reason:"Membentuk SIKLUS! Ditolak"},
+    {a:'D',b:'F',w:470,accept:false,reason:"Membentuk SIKLUS! Ditolak"},
+  ];
+
+  kruskalState = {
+    edges: MST_ANSWER, 
+    currentIdx: 0,
+    mstEdges: [],
+    total: 0,
+    mistakes: 0,
+    selected: 0
+  };
+  document.getElementById('kruskalLog').innerHTML = '';
+  renderKruskalStep();
+}
+
+function renderKruskalStep() {
+  const s = kruskalState;
+  drawGraph('kruskalCanvas', s.mstEdges, 
+    [...new Set(s.mstEdges.flat())]);
+
+  document.getElementById('kruskalTotal').textContent = s.total;
+  document.getElementById('kruskalStep').textContent = `${s.selected} / 5`;
+  document.getElementById('kruskalProgress').style.width = `${(s.selected/5)*100}%`;
+
+  if(s.selected >= 5) {
+    const bonus = Math.max(0, 200 - s.mistakes*30);
+    showResult('🔗','MST KRUSKAL SELESAI!', 200+bonus,
+      `MST Total: <strong>${s.total} km</strong><br>Mistakes: ${s.mistakes}<br>Bonus akurasi: +${bonus}`);
+    return;
+  }
+
+  if(s.currentIdx >= s.edges.length) {
+    showResult('🔗','SELESAI!',200,'');
+    return;
+  }
+
+  const curr = s.edges[s.currentIdx];
+  document.getElementById('kruskalInstruction').textContent = 
+    `Sisi ${curr.a}–${curr.b} (${curr.w} km): Pilih ACCEPT atau REJECT!`;
+
+  const grid = document.getElementById('kruskalEdges');
+  grid.innerHTML = '';
+
+  // Show current edge prominently
+  const info = document.createElement('div');
+  info.style.cssText = 'width:100%; padding: 10px; background: rgba(30,58,95,0.5); border-radius:8px; margin-bottom:8px; font-size:1rem; font-weight:600;';
+  info.innerHTML = `Sisi saat ini: <span style="color:#00d4aa; font-family:Orbitron,monospace;">${curr.a}–${curr.b} = ${curr.w} km</span>`;
+  grid.appendChild(info);
+
+  const acceptBtn = document.createElement('button');
+  acceptBtn.className = 'edge-btn';
+  acceptBtn.style.cssText = 'border-color:#00d4aa; color:#00d4aa; padding:10px 24px; font-size:1rem;';
+  acceptBtn.textContent = '✅ ACCEPT — Pilih Sisi Ini';
+  acceptBtn.onclick = () => handleKruskal(true, acceptBtn);
+  grid.appendChild(acceptBtn);
+
+  const rejectBtn = document.createElement('button');
+  rejectBtn.className = 'edge-btn';
+  rejectBtn.style.cssText = 'border-color:#ef4444; color:#ef4444; padding:10px 24px; font-size:1rem;';
+  rejectBtn.textContent = '❌ REJECT — Membentuk Siklus';
+  rejectBtn.onclick = () => handleKruskal(false, rejectBtn);
+  grid.appendChild(rejectBtn);
+}
+
+function handleKruskal(userAccept, btn) {
+  const s = kruskalState;
+  const curr = s.edges[s.currentIdx];
+  const correct = (userAccept === curr.accept);
+
+  const log = document.getElementById('kruskalLog');
+  if(correct) {
+    showFeedback(curr.accept ? `Benar! ${curr.a}–${curr.b} diterima` : `Benar! Ini membentuk siklus`, 'success');
+    if(curr.accept) {
+      s.mstEdges.push([curr.a, curr.b]);
+      s.total += curr.w;
+      s.selected++;
+      log.innerHTML += `<div class="step-ok">✅ ACCEPT ${curr.a}–${curr.b} (${curr.w}) — ${curr.reason}</div>`;
+    } else {
+      log.innerHTML += `<div class="step-ok">✅ REJECT ${curr.a}–${curr.b} — ${curr.reason}</div>`;
+    }
+  } else {
+    s.mistakes++;
+    showFeedback(curr.accept ? 'Salah! Sisi ini tidak membentuk siklus, harus diterima!' : 'Salah! Sisi ini membentuk siklus!', 'error');
+    log.innerHTML += `<div class="step-err">❌ Salah pada ${curr.a}–${curr.b}</div>`;
+  }
+
+  log.scrollTop = log.scrollHeight;
+  document.getElementById('kruskalEdges').querySelectorAll('button').forEach(b=>b.disabled=true);
+
+  s.currentIdx++;
+  setTimeout(() => renderKruskalStep(), 900);
+}
+
+// ===== TSP GAME =====
+let tspState = {};
+
+function startTSP() {
+  tspState = {
+    route: ['A'],
+    total: 0,
+    routeEdges: [],
+    done: false
+  };
+  document.getElementById('tspRoute').innerHTML = '<span class="route-city">A — MEDAN</span>';
+  document.getElementById('tspCurrent').textContent = '0';
+  document.getElementById('tspVisited').textContent = '1 / 6';
+  setTimeout(() => {
+    drawTSPGraph();
+  }, 100);
+}
+
+function drawTSPGraph() {
+  const canvas = document.getElementById('tspCanvas');
+  const W = canvas.offsetWidth || 600;
+  const H = parseInt(canvas.getAttribute('height')) || 350;
+  canvas.width = W;
+  canvas.height = H;
+
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0,0,W,H);
+
+  // Draw edges
+  Object.entries(DIST).forEach(([key,w]) => {
+    const [a,b] = key.split('-');
+    const pa = NODE_POS[a], pb = NODE_POS[b];
+    const isRoute = tspState.routeEdges.some(e => 
+      (e[0]===a&&e[1]===b)||(e[0]===b&&e[1]===a)
+    );
+    ctx.beginPath();
+    ctx.moveTo(pa.x*W, pa.y*H);
+    ctx.lineTo(pb.x*W, pb.y*H);
+    if(isRoute) {
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([]);
+      ctx.shadowBlur = 10;
+      ctx.shadowColor = '#f59e0b';
+    } else {
+      ctx.strokeStyle = 'rgba(30,58,95,0.6)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3,3]);
+      ctx.shadowBlur = 0;
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.shadowBlur = 0;
+
+    const mx=(pa.x+pb.x)/2*W, my=(pa.y+pb.y)/2*H;
+    ctx.fillStyle = isRoute ? '#fbbf24' : 'rgba(100,116,139,0.7)';
+    ctx.font = `${isRoute?'bold ':''}10px Rajdhani`;
+    ctx.textAlign = 'center';
+    ctx.fillText(w, mx, my);
+  });
+
+  // Draw nodes
+  Object.entries(NODE_POS).forEach(([city, pos]) => {
+    const x = pos.x*W, y = pos.y*H;
+    const visited = tspState.route.includes(city);
+    const isCurrent = tspState.route[tspState.route.length-1] === city;
+    const isStart = city === 'A';
+
+    ctx.beginPath();
+    ctx.arc(x,y,20,0,Math.PI*2);
+    if(isCurrent) ctx.fillStyle = '#00d4aa';
+    else if(visited) ctx.fillStyle = '#134e4a';
+    else if(isStart && tspState.route.length===6) ctx.fillStyle = '#7c3aed';
+    else ctx.fillStyle = '#1a2236';
+    ctx.fill();
+    ctx.strokeStyle = isCurrent ? '#00d4aa' : visited ? '#00d4aa88' : '#1e3a5f';
+    ctx.lineWidth = isCurrent ? 3 : 2;
+    ctx.stroke();
+
+    ctx.fillStyle = visited ? '#fff' : '#94a3b8';
+    ctx.font = 'bold 12px Orbitron';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(city, x, y);
+    ctx.textBaseline = 'alphabetic';
+
+    ctx.fillStyle = visited ? '#00d4aa' : '#64748b';
+    ctx.font = '10px Rajdhani';
+    ctx.fillText(CITIES[city], x, y+30);
+  });
+
+  // Set click handler
+  canvas.onclick = (e) => {
+    if(tspState.done) return;
+    const rect = canvas.getBoundingClientRect();
+    const mx = (e.clientX - rect.left) * (W/rect.width);
+    const my = (e.clientY - rect.top) * (H/rect.height);
+    
+    Object.entries(NODE_POS).forEach(([city, pos]) => {
+      const cx = pos.x*W, cy = pos.y*H;
+      if(Math.sqrt((mx-cx)**2+(my-cy)**2) < 28) {
+        handleTSPClick(city);
+      }
+    });
+  };
+}
+
+function handleTSPClick(city) {
+  const s = tspState;
+  const current = s.route[s.route.length-1];
+
+  // Return to start
+  if(s.route.length === 6 && city === 'A') {
+    const d = getDist(current, 'A');
+    s.total += d;
+    s.routeEdges.push([current, 'A']);
+    s.route.push('A');
+    s.done = true;
+
+    updateRouteDisplay();
+    document.getElementById('tspCurrent').textContent = s.total;
+    document.getElementById('tspVisited').textContent = '6 / 6 ✅';
+    drawTSPGraph();
+
+    const optimal = 2340;
+    const diff = s.total - optimal;
+    let icon, title, score, detail;
+    if(diff === 0) {
+      icon = '🏆'; title = 'RUTE OPTIMAL!'; score = 500;
+      detail = `<strong>Sempurna!</strong> Kamu menemukan rute terpendek!<br>Total: ${s.total} km<br>Rute: A→B→E→D→F→C→A`;
+    } else if(diff <= 200) {
+      icon = '🥈'; title = 'SANGAT BAGUS!'; score = 300;
+      detail = `Rute kamu: ${s.total} km<br>Optimal: ${optimal} km<br>Selisih: +${diff} km`;
+    } else {
+      icon = '💡'; title = 'BISA LEBIH BAIK!'; score = 100;
+      detail = `Rute kamu: ${s.total} km<br>Rute optimal: A→B→E→D→F→C→A = ${optimal} km<br>Selisih: +${diff} km`;
+    }
+    setTimeout(() => showResult(icon, title, score, detail), 800);
+    return;
+  }
+
+  if(s.route.includes(city) || city === 'A' && s.route.length < 6) {
+    if(city === 'A' && s.route.length < 6) showFeedback('Kunjungi semua kota dulu!', 'error');
+    else if(s.route.includes(city)) showFeedback('Kota ini sudah dikunjungi!', 'error');
+    return;
+  }
+
+  const d = getDist(current, city);
+  s.total += d;
+  s.routeEdges.push([current, city]);
+  s.route.push(city);
+
+  updateRouteDisplay();
+  document.getElementById('tspCurrent').textContent = s.total;
+  document.getElementById('tspVisited').textContent = `${s.route.length} / 6`;
+  drawTSPGraph();
+
+  if(s.route.length === 6) {
+    showFeedback('Hebat! Sekarang kembali ke Medan (A)!', 'success');
+  }
+}
+
+function updateRouteDisplay() {
+  const el = document.getElementById('tspRoute');
+  el.innerHTML = '';
+  tspState.route.forEach((city, i) => {
+    if(i > 0) {
+      const arrow = document.createElement('span');
+      arrow.className = 'route-arrow';
+      arrow.textContent = '→';
+      el.appendChild(arrow);
+    }
+    const span = document.createElement('span');
+    span.className = 'route-city';
+    span.textContent = `${city} — ${CITIES[city] || 'Medan'}`;
+    el.appendChild(span);
+  });
+}
+
+function resetTSP() { startTSP(); }
+
+// ===== QUIZ GAME =====
+const QUIZ_QUESTIONS = [
+  {
+    q: "Algoritma Prim membangun MST dengan pendekatan berbasis...?",
+    opts: ["Simpul (Vertex)", "Sisi (Edge)", "Matriks", "Rekursif"],
+    ans: 0,
+    explain: "Prim mulai dari satu simpul dan terus memperluas MST dengan menambah sisi terkecil ke simpul baru."
+  },
+  {
+    q: "Berapa total bobot MST yang dihasilkan oleh Prim dan Kruskal pada kasus PT. Nusantara Logistik?",
+    opts: ["1.200 km", "1.500 km", "2.340 km", "1.800 km"],
+    ans: 1,
+    explain: "Kedua algoritma menghasilkan MST yang SAMA = 1.500 km (A–B=370, B–E=250, E–D=330, B–C=340, C–F=210)."
+  },
+  {
+    q: "Sisi pertama yang dipilih oleh algoritma Kruskal adalah?",
+    opts: ["A–B (370 km)", "B–E (250 km)", "C–F (210 km)", "E–D (330 km)"],
+    ans: 2,
+    explain: "Kruskal mengurutkan semua sisi dari terkecil. C–F = 210 km adalah sisi terpendek, jadi dipilih pertama."
+  },
+  {
+    q: "Apa yang dimaksud dengan 'siklus' dalam konteks algoritma Kruskal?",
+    opts: [
+      "Ketika semua simpul sudah terhubung",
+      "Ketika sebuah sisi menghubungkan dua simpul yang sudah dalam komponen yang sama",
+      "Ketika bobot sisi melebihi 500 km",
+      "Ketika jumlah sisi lebih dari V-1"
+    ],
+    ans: 1,
+    explain: "Siklus terjadi jika kedua ujung sisi sudah berada dalam komponen yang sama. Kruskal menolak sisi yang membentuk siklus."
+  },
+  {
+    q: "Rute TSP optimal untuk PT. Nusantara Logistik (mulai dari Medan) adalah?",
+    opts: [
+      "A→B→C→F→E→D→A (2.580 km)",
+      "A→B→E→D→C→F→A (2.670 km)",
+      "A→B→E→D→F→C→A (2.340 km)",
+      "A→B→C→E→D→F→A (2.780 km)"
+    ],
+    ans: 2,
+    explain: "Rute optimal: Medan→Pekanbaru→Jambi→Palembang→Bengkulu→Padang→Medan = 370+250+330+470+210+710 = 2.340 km"
+  },
+  {
+    q: "Kompleksitas waktu algoritma TSP Brute Force adalah?",
+    opts: ["O(n log n)", "O(n²)", "O(n!)", "O(E log V)"],
+    ans: 2,
+    explain: "TSP Brute Force = O(n!) karena harus mencoba semua permutasi rute. Untuk n=6: (6-1)! = 120 kemungkinan."
+  },
+  {
+    q: "Algoritma Kruskal lebih cocok digunakan untuk?",
+    opts: ["Graf padat (Dense Graph)", "Graf jarang (Sparse Graph)", "Graf berarah (Directed)", "Graf berbobot negatif"],
+    ans: 1,
+    explain: "Kruskal efisien untuk sparse graph karena kompleksitasnya O(E log E), dimana E (jumlah sisi) kecil pada sparse graph."
+  },
+  {
+    q: "Jarak antara Pekanbaru (B) dan Padang (C) adalah?",
+    opts: ["250 km", "370 km", "340 km", "440 km"],
+    ans: 2,
+    explain: "Berdasarkan tabel jarak, B–C (Pekanbaru–Padang) = 340 km. Ini juga merupakan sisi yang dipilih dalam MST langkah ke-4."
+  }
+];
+
+let quizState = {};
+
+function startQuiz() {
+  quizState = { idx: 0, score: 0, answered: false };
+  renderQuiz();
+}
+
+function renderQuiz() {
+  const s = quizState;
+  if(s.idx >= QUIZ_QUESTIONS.length) {
+    const pct = Math.round(s.score/QUIZ_QUESTIONS.length*100);
+    let icon = pct>=80?'🏆':pct>=50?'🥈':'💡';
+    showResult(icon, 'QUIZ SELESAI!', s.score*50,
+      `Benar: ${s.score}/${QUIZ_QUESTIONS.length} (${pct}%)<br>${pct>=80?'Luar biasa! Kamu sudah paham algoritmanya!':pct>=50?'Bagus! Terus belajar!':'Jangan menyerah, coba lagi!'}`);
+    return;
+  }
+
+  const q = QUIZ_QUESTIONS[s.idx];
+  document.getElementById('quizNum').textContent = `${s.idx+1} / ${QUIZ_QUESTIONS.length}`;
+  document.getElementById('quizScore').textContent = s.score;
+  document.getElementById('quizProgress').style.width = `${(s.idx/QUIZ_QUESTIONS.length)*100}%`;
+  document.getElementById('quizQuestion').textContent = q.q;
+  document.getElementById('quizExplain').style.display = 'none';
+  document.getElementById('quizNext').style.display = 'none';
+  quizState.answered = false;
+
+  const opts = document.getElementById('quizOptions');
+  opts.innerHTML = '';
+  q.opts.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'quiz-opt';
+    btn.textContent = opt;
+    btn.onclick = () => handleQuizAnswer(i, btn);
+    opts.appendChild(btn);
+  });
+}
+
+function handleQuizAnswer(idx, btn) {
+  if(quizState.answered) return;
+  quizState.answered = true;
+  const q = QUIZ_QUESTIONS[quizState.idx];
+  const opts = document.querySelectorAll('.quiz-opt');
+  opts.forEach(b => b.disabled = true);
+  
+  if(idx === q.ans) {
+    btn.classList.add('correct-ans');
+    quizState.score++;
+    showFeedback('Benar! 🎉', 'success');
+  } else {
+    btn.classList.add('wrong-ans');
+    opts[q.ans].classList.add('correct-ans');
+    showFeedback('Salah! Lihat penjelasannya.', 'error');
+  }
+
+  const explain = document.getElementById('quizExplain');
+  explain.style.display = 'block';
+  explain.textContent = '💡 ' + q.explain;
+  document.getElementById('quizNext').style.display = 'block';
+}
+
+function nextQuiz() {
+  quizState.idx++;
+  renderQuiz();
+}
+
+// ===== MAIN =====
+function startGame(mode) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  
+  if(mode === 'prim') {
+    document.getElementById('primScreen').classList.add('active');
+    setTimeout(() => startPrim(), 100);
+  } else if(mode === 'kruskal') {
+    document.getElementById('kruskalScreen').classList.add('active');
+    setTimeout(() => startKruskal(), 100);
+  } else if(mode === 'tsp') {
+    document.getElementById('tspScreen').classList.add('active');
+    setTimeout(() => startTSP(), 100);
+  } else if(mode === 'quiz') {
+    document.getElementById('quizScreen').classList.add('active');
+    setTimeout(() => startQuiz(), 100);
+  }
+}
+
+window.addEventListener('resize', () => {
+  const active = document.querySelector('.screen.active');
+  if(!active) return;
+  if(active.id === 'primScreen') drawGraph('primCanvas', primState.mstEdges||[], primState.visited||['A']);
+  if(active.id === 'kruskalScreen') drawGraph('kruskalCanvas', kruskalState.mstEdges||[], [...new Set((kruskalState.mstEdges||[]).flat())]);
+  if(active.id === 'tspScreen') drawTSPGraph();
+});
+
+updateHeader();
+</script>
+</body>
+</html>
